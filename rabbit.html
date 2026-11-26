@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html>
+
+<script id="vertex-shader" type="x-shader/x-vertex">
+
+attribute vec4 vPosition;
+attribute vec4 vNormal;
+
+varying vec4 fColor;
+varying vec3 fPosition;
+
+uniform vec4 ambientProduct, diffuseProduct, specularProduct;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+uniform vec4 lightPosition;
+uniform float shininess;
+uniform mat3 normalMatrix;
+
+void main()
+{
+    // 구형 메시의 원래 정점 위치를 전달
+    fPosition = vPosition.xyz;
+
+    // 정점의 카메라 좌표 계산
+    vec3 pos = (modelViewMatrix * vPosition).xyz;
+
+    // 광원 방향
+    vec3 L;
+
+    if(lightPosition.w == 0.0)
+        L = normalize(lightPosition.xyz);
+    else
+        L = normalize(lightPosition.xyz - pos);
+
+    // 시점 방향
+    vec3 E = -normalize(pos);
+
+    // 중간 벡터
+    vec3 H = normalize(L + E);
+
+    // 법선 벡터 변환
+    vec3 N = normalize(normalMatrix * vNormal.xyz);
+
+    // 주변광
+    vec4 ambient = ambientProduct;
+
+    // 난반사
+    float Kd = max(dot(L, N), 0.0);
+    vec4 diffuse = Kd * diffuseProduct;
+
+    // 정반사
+    float Ks = pow(max(dot(N, H), 0.0), shininess);
+    vec4 specular = Ks * specularProduct;
+
+    if(dot(L, N) < 0.0) {
+        specular = vec4(0.0, 0.0, 0.0, 1.0);
+    }
+
+    // 정점의 최종 화면 위치
+    gl_Position = projectionMatrix * modelViewMatrix * vPosition;
+
+    // 조명이 적용된 색상
+    fColor = ambient + diffuse + specular;
+    fColor.a = 1.0;
+
+}
+</script>
+
+
+<script id="fragment-shader" type="x-shader/x-fragment">
+
+precision mediump float;
+
+varying vec4 fColor;
+varying vec3 fPosition;
+
+// 얼굴 텍스처
+uniform sampler2D faceTexture;
+
+// 머리에 텍스처를 적용할지 결정
+uniform bool useFaceTexture;
+
+// 방울에 검은 문양을 적용할지 결정
+uniform bool useBellMark;
+
+void main()
+{
+    vec4 color = fColor;
+
+    if(useFaceTexture) {
+
+        // 구 표면의 좌표를 이용하여 얼굴 이미지 위치 계산
+        vec3 p = normalize(fPosition);
+
+        // 머리 앞쪽에만 얼굴을 표시
+        if(p.z > 0.0) {
+
+            vec2 texCoord = vec2(
+                0.5 + p.x * 0.55,
+                0.38 + p.y * 0.55
+            );
+
+            // 텍스처 이미지의 색상을 가져옴
+            vec4 texColor = texture2D(faceTexture, texCoord);
+
+            // 기존 조명 색상과 얼굴 이미지 결합
+            color.rgb = mix(color.rgb, texColor.rgb, texColor.a);
+        }
+    }
+
+    // 방울 표면에 검은 문양 그리기
+
+    // 방울 표면에 상하반전된 검은 문양 그리기
+    if (useBellMark) {
+
+        vec3 p = normalize(fPosition);
+
+        // 문양의 위아래를 뒤집음
+        vec2 q = vec2(p.x, -p.y);
+
+        // 방울 앞쪽에만 문양 적용
+        if (p.z > 0.0) {
+
+            // 아래쪽 검은 동그라미
+            float circle = length(q - vec2(0.0, 0.25));
+
+            // 동그라미 위로 이어지는 세로선
+            bool verticalLine =
+                abs(q.x) < 0.07 &&
+                q.y < 0.25 &&
+                q.y > -0.50;
+
+            // 위쪽 곡선
+            bool curvedLine =
+                abs(q.y - (-0.65 + 0.20 * q.x * q.x)) < 0.07 &&
+                abs(q.x) < 0.85;
+
+            if (circle < 0.22 || verticalLine || curvedLine) {
+                color = vec4(0.12, 0.10, 0.09, 1.0);
+            }
+        }
+    }
+
+
+    gl_FragColor = color;
+}
+</script>
+
+
+<p> </p>
+<button id="Button0">Increase R</button>
+<button id="Button1">Decrease R</button>
+
+<p> </p>
+<button id="Button2">Increase theta</button>
+<button id="Button3">Decrease theta</button>
+<button id="Button4">Increase phi</button>
+<button id="Button5">Decrease phi</button>
+
+<p> </p>
+<button id="Button6">Increase Subdivisions</button>
+<button id="Button7">Decrease Subdivisions</button>
+
+<p></p>
+
+<script src="./Common/webgl-utils.js"></script>
+<script src="./Common/initShaders.js"></script>
+<script src="./Common/MV.js"></script>
+<script src="./rabbit.js"></script>
+
+<body>
+<canvas id="gl-canvas" width="512" height="512">
+Oops ... your browser doesn't support the HTML5 canvas element
+</canvas>
+</body>
+</html>
